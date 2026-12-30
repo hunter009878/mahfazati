@@ -140,6 +140,7 @@ async function syncVault(manual) {
   } catch (e) { S.syncErr = 'decrypt'; if (manual) toast('ما قدرت أفتح الملف: كلمة السر غلط؟'); return false; }
 }
 window.syncNow = async () => { if (await syncVault(true)) render(); };
+window.genPass = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); const v = Array.from(a, b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('').replace(/(.{6})(?!$)/g, '$1-'); $('#pass').type = 'text'; $('#pass').value = v; navigator.clipboard && navigator.clipboard.writeText(v).then(() => toast('انسخت: حطها في GitHub باسم APP_PASSPHRASE'), () => {}); };
 window.savePass = async () => { const v = $('#pass').value; if (v.length < 12) { toast('كلمة السر لازم 12 حرف أو أكثر'); return; } try { localStorage.setItem(PASS_KEY, v); } catch (e) {} if (await syncVault(true)) render(); else render(); };
 
 // ================= الرأي =================
@@ -297,8 +298,8 @@ P.more = () => {
     <p>كل يوم عمل بعد إغلاق السوق، GitHub يسحب تقرير IBKR Flex (<b>قراءة فقط</b>، ما يقدر ينفذ صفقات)، ويحسب، ويشفّر النتيجة بكلمة سرك. التطبيق يفك التشفير في جوالك ويحدّث كل شي لحاله.</p>
     <p>الحالة: ${S.lastSync ? `<span class="pill ok">مربوط</span> آخر أسعار ${S.lastSync.date}` : has ? (S.syncErr === 'decrypt' ? '<span class="pill no">كلمة السر ما تطابق</span>' : '<span class="pill w">بانتظار أول مزامنة</span>') : '<span class="pill">غير مربوط</span>'}</p>
     <label>كلمة سر الربط (نفس اللي حطيتها في GitHub باسم APP_PASSPHRASE)</label><input type="password" id="pass" autocomplete="off" placeholder="${has ? '•••••••• محفوظة' : '12 حرف أو أكثر'}">
-    <button class="b" onclick="savePass()">احفظ واربط</button>${has ? '<button class="b2" onclick="syncNow()">حدّث الحين</button><button class="b2" onclick="try{localStorage.removeItem(PASS_KEY)}catch(e){};S.lastSync=null;save();render()">افصل الربط</button>' : ''}
-    <p class="mut">كلمة السر تنحفظ في هالجوال بس. بدونها الملف على الإنترنت مجرد رموز ما تنقرأ. اختر كلمة طويلة وما تستخدمها في أي مكان ثاني.</p></div>
+    <button class="b2" onclick="genPass()">ولّد لي كلمة سر</button><button class="b" onclick="savePass()">احفظ واربط</button>${has ? '<button class="b2" onclick="syncNow()">حدّث الحين</button><button class="b2" onclick="try{localStorage.removeItem(PASS_KEY)}catch(e){};S.lastSync=null;save();render()">افصل الربط</button>' : ''}
+    <p class="mut">تكتبها مرة وحدة بس، والتطبيق يحفظها في هالجوال للأبد. النسخة الاحتياطية تحفظها معها، فلو غيّرت الجوال ما تحتاج تتذكرها.</p><p class="mut">كلمة السر تنحفظ في هالجوال بس. بدونها الملف على الإنترنت مجرد رموز ما تنقرأ. اختر كلمة طويلة وما تستخدمها في أي مكان ثاني.</p></div>
     <div class="card"><h2>الإعداد (مرة وحدة)</h2><ol style="padding-right:18px;margin:0">
     <li>IBKR: <b>Performance & Reports ← Flex Queries</b> ← أنشئ Activity Flex Query فيها <b>Open Positions</b> و<b>Cash Report</b> و<b>Conversion Rates</b>، الفترة Last Business Day، الصيغة XML. خذ رقم <b>Query ID</b>.</li>
     <li>نفس الصفحة: <b>Flex Web Service ← Configure</b> ← فعّله وخذ الـ <b>Token</b>.</li>
@@ -378,8 +379,8 @@ window.snapshot = () => {
   const snap = { date: today(), value: v.value, cost: v.cost, nav: v.nav, w: Object.fromEntries(v.sleeves.map(s => [s.s, +s.w.toFixed(1)])), p12 };
   S.snapshots = S.snapshots.filter(s => s.date !== snap.date); S.snapshots.push(snap); S.snapshots.sort((a, b) => a.date < b.date ? -1 : 1); save(); toast('انحفظت لقطة اليوم'); render();
 };
-window.backup = () => { const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mahfazati-' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove(); };
-window.restore = f => { if (!f) return; const r = new FileReader(); r.onload = () => { try { const s = JSON.parse(r.result); if (s.v !== 1) throw 0; S = Object.assign(structuredClone(DEFAULT), s, { settings: Object.assign({}, DEFAULT.settings, s.settings) }); save(); toast('رجعت بياناتك'); render(); } catch (e) { toast('الملف مو نسخة من التطبيق'); } }; r.readAsText(f); };
+window.backup = () => { let k = null; try { k = localStorage.getItem(PASS_KEY); } catch (e) {} const blob = new Blob([JSON.stringify(Object.assign({}, S, { _k: k }), null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mahfazati-' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove(); };
+window.restore = f => { if (!f) return; const r = new FileReader(); r.onload = () => { try { const s = JSON.parse(r.result); if (s.v !== 1) throw 0; S = Object.assign(structuredClone(DEFAULT), s, { settings: Object.assign({}, DEFAULT.settings, s.settings) }); if (s._k) { try { localStorage.setItem(PASS_KEY, s._k); } catch (e) {} } delete S._k; save(); toast('رجعت بياناتك'); render(); syncVault(false).then(ok => { if (ok) render(); }); } catch (e) { toast('الملف مو نسخة من التطبيق'); } }; r.readAsText(f); };
 
 function lineChart(a, b, labels, logScale) {
   const W = 640, H = 220, pad = 8, all = a.concat(b || []).filter(x => isFinite(x) && x > 0); if (all.length < 2) return '';
@@ -397,6 +398,7 @@ function render() {
 }
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { PAGE = b.dataset.p; if (PAGE === 'more') SUB.more = null; render(); });
 $('#refresh').onclick = () => { for (const k in cache) delete cache[k]; render(); toast('تم'); };
+(function pairFromLink() { const m = location.hash.match(/[#&]k=([^&]+)/); if (!m) return; const k = decodeURIComponent(m[1]); history.replaceState(null, '', location.pathname); if (k.length >= 12) { try { localStorage.setItem(PASS_KEY, k); } catch (e) {} setTimeout(() => toast('انربط التطبيق ✅ ما تحتاج كلمة السر مرة ثانية'), 600); } })();
 render();
 syncVault(false).then(ok => { if (ok) render(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncVault(false).then(ok => { if (ok) render(); }); });
