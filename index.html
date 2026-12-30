@@ -117,6 +117,31 @@ const scenName = { hist: 'تاريخي', base: 'تقييمات', low: 'متشا�
 const cache = {};
 function memo(key, fn) { const k = key + '|' + JSON.stringify([S.positions, S.cash, S.fx, S.settings]); if (cache[k]) return cache[k]; const v = fn(); cache[k] = v; return v; }
 
+// ================= الربط التلقائي (ملف مشفّر من GitHub Actions) =================
+const PASS_KEY = 'mahfazati.pass';
+async function vaultKey(pass, salt, iter) { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); }
+const ub64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function syncVault(manual) {
+  let pass; try { pass = localStorage.getItem(PASS_KEY); } catch (e) {}
+  if (!pass) { if (manual) toast('أدخل كلمة سر الربط أول (المزيد ← الربط التلقائي)'); return false; }
+  try {
+    const r = await fetch('vault.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) { if (manual) toast('ما في ملف مزامنة لسا: شغّل المزامنة من GitHub'); S.syncErr = 'no-vault'; return false; }
+    const v = await r.json(); const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(v.iv) }, await vaultKey(pass, ub64(v.salt), v.iter), ub64(v.ct));
+    const j = JSON.parse(new TextDecoder().decode(pt)), L = j.latest;
+    for (const t in L.positions) S.positions[t] = Object.assign({}, S.positions[t], L.positions[t]);
+    for (const f of S.funds) if (S.positions[f.t] && !L.positions[f.t] && S.positions[f.t].qty > 0) S.positions[f.t].qty = 0; // باعه أو ما عاد موجود
+    if (L.cash != null) S.cash = L.cash; S.fx = Object.assign({}, S.fx, L.fx || {}); S.pricesDate = L.date;
+    const keep = Object.fromEntries(S.snapshots.map(x => [x.date, x]));
+    for (const h of j.history || []) { const st = Object.assign({}, S, { positions: h.positions, cash: h.cash || 0, fx: Object.assign({}, S.fx, h.fx || {}) }), vv = I.valuation(st); if (!vv.cost) continue; keep[h.date] = Object.assign({ date: h.date, value: vv.value, cost: vv.cost, nav: vv.nav, w: Object.fromEntries(vv.sleeves.map(x => [x.s, +x.w.toFixed(1)])) }, keep[h.date] ? { p12: keep[h.date].p12 } : {}); }
+    S.snapshots = Object.values(keep).sort((a, b) => a.date < b.date ? -1 : 1);
+    const last = S.snapshots[S.snapshots.length - 1]; if (last && last.p12 == null && last.value < last.cost) { const b = I.breakeven(S, D, { scenario: 'hist', n: 2000 }); last.p12 = b.horizons.find(h => h.months === 12).by; }
+    S.ai = j.ai || null; S.lastSync = { at: new Date().toISOString(), date: L.date, synced: L.synced }; S.syncErr = null;
+    for (const k in cache) delete cache[k]; save(); if (manual) toast('تحدّثت من IBKR: ' + L.date); return true;
+  } catch (e) { S.syncErr = 'decrypt'; if (manual) toast('ما قدرت أفتح الملف: كلمة السر غلط؟'); return false; }
+}
+window.syncNow = async () => { if (await syncVault(true)) render(); };
+window.savePass = async () => { const v = $('#pass').value; if (v.length < 12) { toast('كلمة السر لازم 12 حرف أو أكثر'); return; } try { localStorage.setItem(PASS_KEY, v); } catch (e) {} if (await syncVault(true)) render(); else render(); };
+
 // ================= الرأي =================
 function opinion() {
   const v = I.valuation(S); const out = [];
@@ -163,6 +188,8 @@ P.home = () => {
   <div class="${cls(v.pnl)}">${v.cost ? sg(v.pnlPct) + '% · ' + (v.pnl >= 0 ? '+' : '−') + f0(Math.abs(BD(v.pnl))) + ' د.ب عن التكلفة' : 'أدخل مراكزك من صفحة المحفظة'}</div>
   <div class="mut">${S.pricesDate ? 'أسعار ' + S.pricesDate : 'بدون أسعار'}</div></div>`;
   if (v.nav) h += `<div class="card"><h2>الأوزان مقابل الهدف</h2>${weightsBars(v)}</div>`;
+  if (S.lastSync) h += `<div class="card mut" style="padding:10px 14px">🔄 مربوط مع IBKR · أسعار ${S.lastSync.date} <button class="b2 sm" style="float:left" onclick="syncNow()">حدّث</button></div>`;
+  if (S.ai && S.ai.text) h += `<div class="card op"><h2>رأي المجلس (آلي)</h2><p class="mut">${esc(S.ai.date)} · نموذج مجاني: ${esc(S.ai.model)} · وصله نسب مئوية بس، بدون أي مبلغ</p><div style="white-space:pre-wrap">${esc(S.ai.text)}</div><p class="mut">رأي نموذج مجاني، ممكن يغلط. القرار بالقواعد، مو بهالرأي.</p></div>`;
   h += `<div class="card op"><h2>رأي النظام</h2>${opinion()}<button class="b2" onclick="snapshot()">احفظ لقطة اليوم في السجل</button></div>`;
   if (S.snapshots.length > 1) h += `<div class="card"><h2>المسار</h2>${lineChart(S.snapshots.map(s => s.value * S.settings.bhd), S.snapshots.map(s => s.cost * S.settings.bhd), S.snapshots.map(s => s.date))}<div class="mut">الأخضر: القيمة · الرمادي: التكلفة</div></div>`;
   return h;
@@ -262,9 +289,22 @@ P.anal = () => {
 
 P.more = () => {
   const tab = SUB.more;
-  if (!tab) return `<div class="card more">${[['plan', 'الخطة والقواعد'], ['lock', 'أبي أغيّر الخطة'], ['log', 'السجل والتعلّم'], ['paper', 'دفتر التداول الورقي'], ['income', 'الدخل الشهري (JEPI/JEPQ)'], ['know', 'اللي أثبته النظام'], ['set', 'الإعدادات والنسخ الاحتياطي']].map(([k, t]) => `<a href="#" onclick="SUB.more='${k}';render();return false"><span>${t}</span><span class="mut">‹</span></a>`).join('')}</div>`;
+  if (!tab) return `<div class="card more">${[['sync', 'الربط التلقائي مع IBKR'], ['plan', 'الخطة والقواعد'], ['lock', 'أبي أغيّر الخطة'], ['log', 'السجل والتعلّم'], ['paper', 'دفتر التداول الورقي'], ['income', 'الدخل الشهري (JEPI/JEPQ)'], ['know', 'اللي أثبته النظام'], ['set', 'الإعدادات والنسخ الاحتياطي']].map(([k, t]) => `<a href="#" onclick="SUB.more='${k}';render();return false"><span>${t}</span><span class="mut">‹</span></a>`).join('')}</div>`;
   let h = `<button class="b2 sm" style="margin:0 0 10px" onclick="SUB.more=null;render()">› رجوع</button>`;
   const T = S.settings;
+  if (tab === 'sync') { let has = false; try { has = !!localStorage.getItem(PASS_KEY); } catch (e) {}
+    h += `<div class="card"><h2>الربط التلقائي مع IBKR</h2>
+    <p>كل يوم عمل بعد إغلاق السوق، GitHub يسحب تقرير IBKR Flex (<b>قراءة فقط</b>، ما يقدر ينفذ صفقات)، ويحسب، ويشفّر النتيجة بكلمة سرك. التطبيق يفك التشفير في جوالك ويحدّث كل شي لحاله.</p>
+    <p>الحالة: ${S.lastSync ? `<span class="pill ok">مربوط</span> آخر أسعار ${S.lastSync.date}` : has ? (S.syncErr === 'decrypt' ? '<span class="pill no">كلمة السر ما تطابق</span>' : '<span class="pill w">بانتظار أول مزامنة</span>') : '<span class="pill">غير مربوط</span>'}</p>
+    <label>كلمة سر الربط (نفس اللي حطيتها في GitHub باسم APP_PASSPHRASE)</label><input type="password" id="pass" autocomplete="off" placeholder="${has ? '•••••••• محفوظة' : '12 حرف أو أكثر'}">
+    <button class="b" onclick="savePass()">احفظ واربط</button>${has ? '<button class="b2" onclick="syncNow()">حدّث الحين</button><button class="b2" onclick="try{localStorage.removeItem(PASS_KEY)}catch(e){};S.lastSync=null;save();render()">افصل الربط</button>' : ''}
+    <p class="mut">كلمة السر تنحفظ في هالجوال بس. بدونها الملف على الإنترنت مجرد رموز ما تنقرأ. اختر كلمة طويلة وما تستخدمها في أي مكان ثاني.</p></div>
+    <div class="card"><h2>الإعداد (مرة وحدة)</h2><ol style="padding-right:18px;margin:0">
+    <li>IBKR: <b>Performance & Reports ← Flex Queries</b> ← أنشئ Activity Flex Query فيها <b>Open Positions</b> و<b>Cash Report</b> و<b>Conversion Rates</b>، الفترة Last Business Day، الصيغة XML. خذ رقم <b>Query ID</b>.</li>
+    <li>نفس الصفحة: <b>Flex Web Service ← Configure</b> ← فعّله وخذ الـ <b>Token</b>.</li>
+    <li>GitHub ← مستودع mahfazati ← <b>Settings ← Secrets and variables ← Actions ← New repository secret</b>، وأضف: <code>IBKR_FLEX_TOKEN</code> و<code>IBKR_FLEX_QUERY</code> و<code>APP_PASSPHRASE</code> (واختياري <code>OPENROUTER_API_KEY</code> لرأي المجلس).</li>
+    <li>GitHub ← <b>Actions ← مزامنة IBKR ← Run workflow</b> لأول مرة.</li>
+    <li>هنا: اكتب نفس كلمة السر واضغط احفظ واربط.</li></ol></div>`; }
   if (tab === 'plan') h += `<div class="card"><h2>الخطة</h2><table>${I.SLEEVES.map(s => `<tr><td>${I.NAME[s]}</td><td class="n">${T.targets[s]}%</td><td class="mut">${S.funds.filter(f => f.sleeve === s).map(f => f.t + (f.buy ? '' : ' (احتفاظ)')).join(' + ')}</td></tr>`).join('')}</table>
   <h3>القواعد</h3><ul class="c"><li>1. لا بيع أبدًا. التوازن بالإيداعات فقط.</li><li>2. كل إيداع للجزء الأكثر نقصًا، وحدات كاملة، أمر Limit.</li><li>3. ما نشتري في جزء وزنه بيصير فوق ${T.maxSleeve}%.</li><li>4. العمولة ما تتعدى 1% من الأمر.</li><li>5. الأسعار عمرها يومين أو أقل يوم التنفيذ.</li><li>6. مراجعة كل 6 شهور (الجاية ${T.reviewDate})، وما نغيّر قبلها.</li><li>7. أي رأي من ذكاء اصطناعي أو مجلس ما يغيّر القرار لحاله.</li></ul>
   <h3>الأسهم الفردية</h3><p class="mut">ممنوعة لين تعدّي بوابة دفتر التداول الورقي (12 شهر، 50 صفقة، تفوق على EQQQ، التزام 90%). وحتى بعدها: حد أقصى 10% من المحفظة أو 500 د.ب، من إيداع منفصل.</p></div>`;
@@ -358,6 +398,8 @@ function render() {
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { PAGE = b.dataset.p; if (PAGE === 'more') SUB.more = null; render(); });
 $('#refresh').onclick = () => { for (const k in cache) delete cache[k]; render(); toast('تم'); };
 render();
+syncVault(false).then(ok => { if (ok) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncVault(false).then(ok => { if (ok) render(); }); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>

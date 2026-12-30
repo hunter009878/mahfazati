@@ -1,0 +1,36 @@
+name: مزامنة IBKR
+
+on:
+  schedule:
+    - cron: '17 21 * * 1-5'   # كل يوم عمل 21:17 UTC (بعد إغلاق لندن ونيويورك)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: سحب التقرير وتشفيره
+        env:
+          IBKR_FLEX_TOKEN: ${{ secrets.IBKR_FLEX_TOKEN }}
+          IBKR_FLEX_QUERY: ${{ secrets.IBKR_FLEX_QUERY }}
+          APP_PASSPHRASE: ${{ secrets.APP_PASSPHRASE }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: node sync/sync.mjs
+      - name: حفظ الملف المشفّر
+        run: |
+          git config user.name "mahfazati-sync"
+          git config user.email "actions@users.noreply.github.com"
+          git add vault.json
+          git diff --cached --quiet || (git commit -q -m "sync $(date -u +%F)" && git push -q)
