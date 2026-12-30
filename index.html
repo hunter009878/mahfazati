@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>محفظتي</title>
+<meta name="description" content="نظام تحليل محفظة شخصي يشتغل بدون نت">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="محفظتي">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1720">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#0f1720;--card:#17212c;--card2:#1e2a37;--tx:#e8eef4;--mut:#94a3b3;--ac:#3fb68b;--ac2:#2f8f6d;--bad:#e06c6c;--warn:#e0b34f;--line:#2a3846;--r:14px}
+@media (prefers-color-scheme: light){:root{--bg:#f3f5f7;--card:#fff;--card2:#f0f3f6;--tx:#13202c;--mut:#5d6b78;--line:#dde3e9;--ac:#1f8f68;--ac2:#18714f}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"SF Arabic","Geeza Pro",system-ui,sans-serif;font-size:16px;line-height:1.6}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0}
+header .sub{font-size:12px;color:var(--mut)}
+main{padding:12px 16px calc(env(safe-area-inset-bottom) + 90px);max-width:720px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:8px 2px 6px;font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button .i{font-size:20px;line-height:1}
+nav button.on{color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:0 0 12px}
+.card h2{font-size:17px;margin:0 0 8px}
+.card h3{font-size:15px;margin:12px 0 6px}
+.mut{color:var(--mut);font-size:13px}
+.big{font-size:30px;font-weight:700;letter-spacing:-.5px}
+.pos{color:var(--ac)} .neg{color:var(--bad)} .warn{color:var(--warn)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row > *{flex:1;min-width:0}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{background:var(--card2);border-radius:10px;padding:10px}
+.kpi .v{font-size:20px;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th{color:var(--mut);font-weight:600;font-size:12px}
+td.n,th.n{text-align:left;direction:ltr;font-variant-numeric:tabular-nums}
+input,select,textarea{width:100%;background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:16px}
+input[type=checkbox]{width:auto;transform:scale(1.3);margin-left:8px}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
+button.b{background:var(--ac);color:#fff;border:0;border-radius:12px;padding:12px 14px;font:inherit;font-weight:600;width:100%;margin-top:10px}
+button.b2{background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;width:100%;margin-top:8px}
+button.sm{width:auto;padding:6px 10px;margin:0;font-size:13px}
+.seg{display:flex;background:var(--card2);border-radius:10px;padding:3px;gap:3px;margin:6px 0 10px}
+.seg button{flex:1;border:0;background:none;color:var(--mut);padding:8px 4px;border-radius:8px;font:inherit;font-size:13px}
+.seg button.on{background:var(--card);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.bar{height:10px;background:var(--card2);border-radius:6px;position:relative;overflow:hidden;margin:4px 0 2px}
+.bar i{position:absolute;top:0;bottom:0;right:0;background:var(--ac);border-radius:6px}
+.bar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--tx);opacity:.7}
+.bar u{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.12)}
+.op p{margin:0 0 10px}
+.op .h{font-weight:700;margin-top:10px}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;background:var(--card2)}
+.pill.ok{background:rgba(63,182,139,.18);color:var(--ac)} .pill.no{background:rgba(224,108,108,.18);color:var(--bad)} .pill.w{background:rgba(224,179,79,.18);color:var(--warn)}
+ul.c{list-style:none;padding:0;margin:0} ul.c li{padding:6px 0;border-bottom:1px solid var(--line)} ul.c li:last-child{border:0}
+.list > div{padding:10px 0;border-bottom:1px solid var(--line)}
+.list > div:last-child{border:0}
+svg{display:block;width:100%;height:auto}
+.hide{display:none}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 80px);background:var(--tx);color:var(--bg);padding:10px 14px;border-radius:12px;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+.toast.on{opacity:.95}
+details summary{cursor:pointer;font-weight:600;padding:4px 0}
+.more a{display:flex;justify-content:space-between;padding:13px 2px;border-bottom:1px solid var(--line);color:var(--tx);text-decoration:none}
+.more a:last-child{border:0}
+</style>
+</head>
+<body>
+<header><div><h1 id="ttl">محفظتي</h1><div class="sub" id="sub"></div></div><button class="b2 sm" id="refresh" style="width:auto">تحديث</button></header>
+<main id="app"></main>
+<nav id="nav">
+  <button data-p="home"><span class="i">⌂</span>الرئيسية</button>
+  <button data-p="port"><span class="i">◧</span>المحفظة</button>
+  <button data-p="dep"><span class="i">＋</span>الإيداع</button>
+  <button data-p="anal"><span class="i">∿</span>التحليل</button>
+  <button data-p="more"><span class="i">≡</span>المزيد</button>
+</nav>
+<div class="toast" id="toast"></div>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script>
+'use strict';
+const D = window.IIS_DATA, I = window.IIS, S_KEY = 'mahfazati.v1';
+const DEFAULT = {
+  v: 1,
+  settings: { bhd: 0.376, targets: { NQ: 40, SV: 35, EM: 15, AU: 10 }, maxSleeve: 60, tolerance: 25, depositBD: 300, splitBD: 1000, limitPad: 0.5, feePlan: 'fixed', reviewDate: '2027-05-01', bankRate: 5, goalBD: 50000, years: 15, scenario: 'hist' },
+  funds: [
+    { t: 'EQQQ', sleeve: 'NQ', ccy: 'GBP', listing: 'LSE_GBP', buy: false, note: 'احتفاظ فقط' },
+    { t: 'XNAQ', sleeve: 'NQ', ccy: 'GBP', listing: 'LSE_GBP', buy: true, note: 'كل شراء جديد لناسداك' },
+    { t: 'ZPRV', sleeve: 'SV', ccy: 'EUR', listing: 'XETRA_EUR', buy: true },
+    { t: 'XMME', sleeve: 'EM', ccy: 'USD', listing: 'LSE_USD', buy: true },
+    { t: 'SGLN', sleeve: 'AU', ccy: 'GBP', listing: 'LSE_GBP', buy: true }
+  ],
+  positions: {}, cash: 0, fx: { GBP: 1.30, EUR: 1.09 }, pricesDate: '',
+  snapshots: [], decisions: [], journal: [], notes: []
+};
+let S = load(), PAGE = 'home', SUB = {};
+function load() { try { const s = JSON.parse(localStorage.getItem(S_KEY)); if (s && s.v === 1) return Object.assign(structuredClone(DEFAULT), s, { settings: Object.assign({}, DEFAULT.settings, s.settings) }); } catch (e) {} return structuredClone(DEFAULT); }
+function save() { try { localStorage.setItem(S_KEY, JSON.stringify(S)); } catch (e) { toast('ما قدرت أحفظ في الجوال'); } }
+const $ = s => document.querySelector(s), app = $('#app');
+const f0 = x => (x == null || !isFinite(x)) ? '—' : Math.round(x).toLocaleString('en-US');
+const f1 = x => (x == null || !isFinite(x)) ? '—' : (+x).toFixed(1);
+const f2 = x => (x == null || !isFinite(x)) ? '—' : (+x).toFixed(2);
+const pc = (x, d = 0) => (x == null || !isFinite(x)) ? '—' : (100 * x).toFixed(d) + '%';
+const sg = x => (x > 0 ? '+' : '') + f1(x);
+const cls = x => x > 0 ? 'pos' : x < 0 ? 'neg' : '';
+const BD = usd => usd * S.settings.bhd;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 2200); }
+const today = () => new Date().toISOString().slice(0, 10);
+const scenName = { hist: 'تاريخي', base: 'تقييمات', low: 'متشائم' };
+const cache = {};
+function memo(key, fn) { const k = key + '|' + JSON.stringify([S.positions, S.cash, S.fx, S.settings]); if (cache[k]) return cache[k]; const v = fn(); cache[k] = v; return v; }
+
+// ================= الرأي =================
+function opinion() {
+  const v = I.valuation(S); const out = [];
+  if (!v.cost) return '<p>ما في مراكز مدخلة. روح لصفحة <b>المحفظة</b> وأدخل كل صندوق: الكمية، السعر الحالي، ومتوسط سعر شرائك (تلقاهم في IBKR تحت Positions).</p>';
+  const T = S.settings, att = I.attribution(v).sort((a, b) => b.shareOfNet - a.shareOfNet), top = att[0];
+  const be = memo('be-hist', () => I.breakeven(S, D, { scenario: 'hist', n: 4000 }));
+  const beB = memo('be-base', () => I.breakeven(S, D, { scenario: 'base', n: 4000 }));
+  const beL = memo('be-low', () => I.breakeven(S, D, { scenario: 'low', n: 4000 }));
+  const wNow = {}; v.sleeves.forEach(s => wNow[s.s] = s.w);
+  const age = I.daysSince(S.pricesDate);
+  if (age > 7) out.push(`<p class="warn">⚠️ أسعارك عمرها ${isFinite(age) ? Math.floor(age) + ' يوم' : 'غير معروف'}. حدّثها من IBKR قبل ما تعتمد على أي رقم هنا.</p>`);
+  // الوضع
+  if (v.pnlPct < 0) {
+    const dip = Math.abs(v.pnlPct) / 100, freq = memo('dip', () => I.dipFrequency(D, wNow, dip));
+    out.push(`<p class="h">الجواب</p><p>محفظتك نازلة <b>${f1(-v.pnlPct)}%</b> عن سعر الشراء (حوالي <b>${f0(BD(-v.pnl))} د.ب</b>). ${dip < 0.15 ? 'هذا <b>نزول طبيعي</b>' : dip < 0.30 ? 'هذا نزول كبير بس <b>يصير</b>' : 'هذا نزول <b>قوي</b>'}: في تاريخ 2007–2026 محفظة بأوزانك الحالية مرت بنزول بهالحجم أو أكثر في <b>${pc(freq)}</b> من فترات الـ12 شهر.</p>`);
+    if (top && top.shareOfNet > 0.4) out.push(`<p>أغلب الخسارة من <b>${top.name}</b>: ${pc(top.shareOfNet)} منها، ووزنه ${f1(v.sleeves.find(s => s.s === top.s).w)}% من المحفظة (الهدف ${T.targets[top.s]}%).</p>`);
+    if (be) out.push(`<p class="h">متى ترجع لرأس مالك</p><p>المدة الوسطية حسب المحاكاة: <b>${be.medianMonths ?? '—'}</b> شهر (تاريخي) / <b>${beB.medianMonths ?? '—'}</b> (تقييمات) / <b>${beL.medianMonths ?? '—'}</b> (متشائم). احتمال ما ترجع أبدًا خلال 15 سنة: ${pc(be.never, 1)} / ${pc(beB.never, 1)} / ${pc(beL.never, 1)}. هذي احتمالات تاريخية، مو وعد.</p>`);
+  } else {
+    out.push(`<p class="h">الجواب</p><p>محفظتك <b class="pos">رابحة ${f1(v.pnlPct)}%</b> (حوالي ${f0(BD(v.pnl))} د.ب). لا تغيّر شي بسبب الربح ولا تبيع: نفس القواعد.</p>`);
+  }
+  // التوازن
+  const off = v.sleeves.filter(s => s.outside), over = v.sleeves.filter(s => s.w > s.band[1]).sort((a, b) => (b.w - b.t) - (a.w - a.t));
+  if (off.length) out.push(`<p class="h">التوازن</p><p>${off.map(s => `${s.name} ${f1(s.w)}% (الهدف ${s.t}%)`).join('، ')} خارج النطاق المسموح. التصحيح يصير <b>بالإيداعات فقط</b>، بدون بيع.</p>`);
+  if (over.length) { const o = over[0], n20 = I.depositsToDilute(v, o.s, Math.max(o.t * 2, o.t + 10), T.depositBD, T.bhd), nT = I.depositsToDilute(v, o.s, o.band[1], T.depositBD, T.bhd); out.push(`<p>${o.name} ينزل وزنه لـ ${Math.max(o.t * 2, o.t + 10)}% بعد حوالي <b>${n20}</b> إيداع، ولحدود هدفه بعد حوالي <b>${nT}</b> إيداع بـ ${T.depositBD} د.ب (لو الأسعار ثابتة).</p>`); }
+  // الإيداع الجاي
+  const plan = I.depositPlan(S, T.depositBD, { fees: D.fees });
+  if (plan.orders.length) out.push(`<p class="h">الإيداع الجاي (${T.depositBD} د.ب)</p><p>${plan.orders.map(o => `<b>${o.t}</b>: ${o.qty} وحدة، Limit ${f2(o.limit)} ${o.ccy}`).join(' · ')}. ${plan.status === 'READY' ? '' : '<span class="warn">حدّث الأسعار يوم الإيداع قبل التنفيذ.</span>'}</p>`);
+  else if (plan.status === 'NO_PRICES') out.push(`<p class="h">الإيداع الجاي</p><p>${plan.notes[0]}</p>`);
+  // المخاطر والتحمّل
+  const ddT = memo('ddT', () => I.maxDDsim(D, T.targets, { n: 2500 }));
+  if (ddT.median * 100 > T.tolerance) out.push(`<p class="h">نقطة للمراجعة</p><p>أوزان الهدف أكبر نزول متوقع لها خلال 15 سنة حوالي <b>${pc(ddT.median)}</b> (الوسيط)، وخطتك تفترض إنك تتحمل <b>${T.tolerance}%</b>. اسأل نفسك قبل المراجعة: أتحمل نزول بهالحجم بدون ما أبيع؟</p>`);
+  // القواعد
+  const days = Math.ceil((new Date(T.reviewDate) - new Date()) / 864e5), dd = Math.max(0, -v.pnlPct);
+  out.push(`<p class="h">وش تسوي الحين</p><ul class="c"><li>❌ لا تبيع شي${dd < 15 ? ' (قفل الخطة: النزول أقل من 15%)' : ''}.</li><li>✅ كمّل الإيداعات حسب القاعدة: كل إيداع للجزء الأكثر نقصًا.</li><li>🗓️ المراجعة الجاية ${T.reviewDate} (${days > 0 ? 'بعد ' + days + ' يوم' : 'حان وقتها'}). لا تغيّر الأوزان قبلها.</li><li>📵 لا تتابع يوميًا: الحركة اليومية للذهب وحده 2–3%.</li></ul>`);
+  out.push(`<p class="mut">الأرقام من محاكاة 4,000 مسار على بيانات 2007–2026 (QQQ/IWN/EEM/GLD مع التوزيعات). السيناريوهين الثاني والثالث مبنيين على تقييمات نظامك غير المثبتة. التطبيق ما يتوقع السوق: نظامك قاس إن دقة توقع الاتجاه الشهري حوالي 50%.</p>`);
+  return out.join('');
+}
+
+// ================= الصفحات =================
+const P = {};
+P.home = () => {
+  const v = I.valuation(S);
+  let h = `<div class="card"><div class="mut">قيمة المحفظة</div><div class="big">${v.nav ? f0(BD(v.nav)) + ' د.ب' : '—'}</div>
+  <div class="${cls(v.pnl)}">${v.cost ? sg(v.pnlPct) + '% · ' + (v.pnl >= 0 ? '+' : '−') + f0(Math.abs(BD(v.pnl))) + ' د.ب عن التكلفة' : 'أدخل مراكزك من صفحة المحفظة'}</div>
+  <div class="mut">${S.pricesDate ? 'أسعار ' + S.pricesDate : 'بدون أسعار'}</div></div>`;
+  if (v.nav) h += `<div class="card"><h2>الأوزان مقابل الهدف</h2>${weightsBars(v)}</div>`;
+  h += `<div class="card op"><h2>رأي النظام</h2>${opinion()}<button class="b2" onclick="snapshot()">احفظ لقطة اليوم في السجل</button></div>`;
+  if (S.snapshots.length > 1) h += `<div class="card"><h2>المسار</h2>${lineChart(S.snapshots.map(s => s.value * S.settings.bhd), S.snapshots.map(s => s.cost * S.settings.bhd), S.snapshots.map(s => s.date))}<div class="mut">الأخضر: القيمة · الرمادي: التكلفة</div></div>`;
+  return h;
+};
+function weightsBars(v) {
+  return v.sleeves.map(s => `<div style="margin:8px 0"><div class="row"><span>${s.name}</span><span class="n mut" style="text-align:left;direction:ltr">${f1(s.w)}% / ${s.t}%</span></div>
+  <div class="bar"><u style="right:${s.band[0]}%;width:${s.band[1] - s.band[0]}%"></u><i style="width:${Math.min(100, s.w)}%;background:${s.outside ? 'var(--warn)' : 'var(--ac)'}"></i><b style="right:${s.t}%"></b></div></div>`).join('') + `<div class="mut">الخط: الهدف · المنطقة الفاتحة: النطاق المسموح (5/25) · الأصفر: خارج النطاق</div>`;
+}
+P.port = () => {
+  const v = I.valuation(S);
+  let h = `<div class="card"><h2>المراكز</h2><div class="mut">من IBKR: Portfolio ← Positions. "متوسط الشراء" = Avg Price.</div>`;
+  S.funds.forEach((f, i) => {
+    const p = S.positions[f.t] || {};
+    h += `<h3>${f.t} <span class="mut">· ${I.NAME[f.sleeve]} · ${f.ccy}${f.note ? ' · ' + f.note : ''}</span></h3>
+    <div class="row"><div><label>الكمية</label><input inputmode="decimal" data-k="${f.t}.qty" value="${p.qty ?? ''}"></div>
+    <div><label>السعر الحالي</label><input inputmode="decimal" data-k="${f.t}.price" value="${p.price ?? ''}"></div>
+    <div><label>متوسط الشراء</label><input inputmode="decimal" data-k="${f.t}.cost" value="${p.cost ?? ''}"></div></div>`;
+  });
+  h += `<h3>الكاش وأسعار الصرف</h3><div class="row"><div><label>الكاش (دولار)</label><input inputmode="decimal" id="cash" value="${S.cash || ''}"></div>
+  <div><label>GBP/USD</label><input inputmode="decimal" id="fxg" value="${S.fx.GBP}"></div><div><label>EUR/USD</label><input inputmode="decimal" id="fxe" value="${S.fx.EUR}"></div></div>
+  <label>تاريخ الأسعار</label><input type="date" id="pdate" value="${S.pricesDate || today()}">
+  <button class="b" onclick="savePort()">احفظ</button>
+  <div class="mut" style="margin-top:8px">نصيحة: أسعار لندن في IBKR أحيانًا بالبنس (×100). لو السعر طلع 100 ضعف، اقسمه على 100.</div></div>`;
+  if (v.rows.length) h += `<div class="card"><h2>الربح والخسارة</h2><table><tr><th>الصندوق</th><th class="n">التغير</th><th class="n">القيمة د.ب</th><th class="n">الوزن</th></tr>${v.rows.map(r => `<tr><td>${r.t}</td><td class="n ${cls(r.pnlPct)}">${sg(r.pnlPct)}%</td><td class="n">${f0(BD(r.value))}</td><td class="n">${f1(100 * r.value / v.nav)}%</td></tr>`).join('')}
+  <tr><td><b>المجموع</b></td><td class="n ${cls(v.pnlPct)}"><b>${sg(v.pnlPct)}%</b></td><td class="n"><b>${f0(BD(v.nav))}</b></td><td class="n">كاش ${f1(v.cashW)}%</td></tr></table>
+  <h3>من وين الخسارة</h3><table>${I.attribution(v).map(a => `<tr><td>${a.name}</td><td class="n ${cls(a.pnl)}">${f0(BD(a.pnl))} د.ب</td><td class="n">${a.shareOfNet ? pc(a.shareOfNet) + ' من الخسارة' : ''}</td></tr>`).join('')}</table></div>`;
+  return h;
+};
+window.savePort = () => {
+  document.querySelectorAll('[data-k]').forEach(e => { const [t, k] = e.dataset.k.split('.'); const x = parseFloat(e.value.replace(',', '.')); S.positions[t] = S.positions[t] || {}; S.positions[t][k] = isFinite(x) ? x : (k === 'qty' ? 0 : undefined); });
+  const n = id => { const x = parseFloat($(id).value.replace(',', '.')); return isFinite(x) ? x : 0; };
+  S.cash = n('#cash'); S.fx.GBP = n('#fxg') || S.fx.GBP; S.fx.EUR = n('#fxe') || S.fx.EUR; S.pricesDate = $('#pdate').value || today();
+  save(); toast('انحفظ في جوالك'); render();
+};
+P.dep = () => {
+  const amt = SUB.dep || S.settings.depositBD;
+  const plan = I.depositPlan(S, amt, { fees: D.fees });
+  const st = { READY: ['ok', 'جاهز'], CHECK: ['w', 'راجع الشروط'], HOLD_CASH: ['w', 'خلّه كاش'], NO_PRICES: ['no', 'ناقص أسعار'] }[plan.status];
+  let h = `<div class="card"><h2>قرار الإيداع</h2><label>المبلغ (د.ب)</label><input inputmode="decimal" id="damt" value="${amt}">
+  <button class="b" onclick="SUB.dep=parseFloat($('#damt').value)||${S.settings.depositBD};render()">احسب</button></div>
+  <div class="card"><div class="row"><h2 style="margin:0">الأوامر</h2><span class="pill ${st[0]}" style="flex:0">${st[1]}</span></div>`;
+  if (plan.orders.length) {
+    h += `<table><tr><th>الصندوق</th><th class="n">الوحدات</th><th class="n">Limit</th><th class="n">العمولة</th></tr>${plan.orders.map(o => `<tr><td><b>${o.t}</b><div class="mut">${I.NAME[o.sleeve]}</div></td><td class="n"><b>${o.qty}</b></td><td class="n">${f2(o.limit)} ${o.ccy}</td><td class="n">${f2(o.feePct)}%</td></tr>`).join('')}</table>
+    <div class="mut">يبقى كاش حوالي ${f0(plan.left)} دولار · ${plan.mode === 'single' ? 'أمر واحد للجزء الأكثر نقصًا (إيداع صغير)' : 'إيداع كبير: موزّع على أكثر من جزء'}${plan.feesVerified ? '' : ' · جدول العمولات غير مؤكد: شيك شاشة Preview في IBKR'}</div>`;
+  } else h += `<p>${plan.notes.join('<br>') || 'ما في أمر مناسب: خلّ المبلغ كاش للإيداع الجاي.'}</p>`;
+  if (plan.checks) h += `<h3>القواعد الصلبة</h3><ul class="c">${plan.checks.map(c => `<li>${c.ok ? '✅' : '❌'} ${c.txt}</li>`).join('')}</ul>`;
+  if (plan.after) h += `<h3>الأوزان بعد الشراء</h3><table>${plan.after.map(a => `<tr><td>${I.NAME[a.s]}</td><td class="n">${f1(a.w)}%</td><td class="n mut">هدف ${a.t}%</td></tr>`).join('')}</table>`;
+  h += `<h3>يوم التنفيذ</h3><ul class="c"><li>1. حدّث السعر من IBKR وأدخله في صفحة المحفظة.</li><li>2. نفّذ بين 14:30 و16:00 بتوقيت غرينتش، وتجنب أول 15 دقيقة ووقت أخبار التضخم والوظائف.</li><li>3. Limit = سعر Ask الحي، وبحد أقصى Ask + 0.5%.</li><li>4. تأكد من العملة على شاشة الأمر قبل الإرسال.</li></ul>
+  ${plan.orders.length ? '<button class="b2" onclick="logDecision()">سجّل إني نفّذت هالقرار</button>' : ''}</div>`;
+  window._lastPlan = plan; return h;
+};
+window.logDecision = () => { const p = window._lastPlan; S.decisions.push({ date: today(), amountBD: SUB.dep || S.settings.depositBD, orders: p.orders.map(o => ({ t: o.t, qty: o.qty, limit: o.limit, ccy: o.ccy })) }); save(); toast('انسجل. لا تنس تحدّث الكمية في المحفظة بعد التنفيذ'); };
+
+P.anal = () => {
+  const tab = SUB.anal || 'be', sc = S.settings.scenario;
+  let h = `<div class="seg">${[['be', 'الاسترداد'], ['goal', 'الأهداف'], ['risk', 'المخاطر'], ['hist', 'التاريخ']].map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" onclick="SUB.anal='${k}';render()">${t}</button>`).join('')}</div>
+  <div class="seg">${['hist', 'base', 'low'].map(k => `<button class="${sc === k ? 'on' : ''}" onclick="S.settings.scenario='${k}';save();render()">${scenName[k]}</button>`).join('')}</div>`;
+  const v = I.valuation(S);
+  if (tab === 'be') {
+    if (!v.cost) return h + '<div class="card">أدخل مراكزك أول.</div>';
+    const b = memo('be-' + sc + 'd', () => I.breakeven(S, D, { scenario: sc, n: 6000, depositBD: S.settings.depositBD }));
+    h += `<div class="card"><h2>متى ترجع لرأس مالك</h2><div class="kpis"><div class="kpi"><div class="mut">الحين</div><div class="v ${cls(b.pnlPct)}">${sg(b.pnlPct)}%</div></div><div class="kpi"><div class="mut">المدة الوسطية</div><div class="v">${b.medianMonths ?? '—'} شهر</div></div></div>
+    <table style="margin-top:10px"><tr><th>خلال</th><th class="n">يلمس رأس المال</th><th class="n">فوقه في نهاية المدة</th></tr>${b.horizons.map(x => `<tr><td>${x.months < 12 ? x.months + ' شهور' : x.months / 12 + ' سنة'}</td><td class="n">${pc(x.by)}</td><td class="n">${pc(x.at)}</td></tr>`).join('')}</table>
+    <p>احتمال ما يرجع أبدًا خلال 15 سنة: <b>${pc(b.never, 1)}</b>.</p>${b.withDeposits ? `<p>مع إيداع ${S.settings.depositBD} د.ب كل 3 شهور: احتمال تكون رابح على كل اللي دفعته بعد 5 سنوات <b>${pc(b.withDeposits.y5)}</b>، وبعد 10 سنوات <b>${pc(b.withDeposits.y10)}</b>.</p>` : ''}
+    <div class="mut">محاكاة 6,000 مسار، بدون إيداعات للجدول (المحفظة الحالية فقط)، سيناريو ${scenName[sc]}.</div></div>`;
+  }
+  if (tab === 'goal') {
+    const g = memo('goal-' + sc, () => I.goals(S, D, { scenario: sc, depositBD: S.settings.depositBD, goalBD: S.settings.goalBD, years: S.settings.years }));
+    h += `<div class="card"><h2>هدفك</h2><div class="row"><div><label>الهدف (د.ب)</label><input inputmode="decimal" id="gg" value="${S.settings.goalBD}"></div><div><label>السنوات</label><input inputmode="decimal" id="gy" value="${S.settings.years}"></div><div><label>إيداع كل 3 شهور</label><input inputmode="decimal" id="gd" value="${S.settings.depositBD}"></div></div>
+    <button class="b" onclick="S.settings.goalBD=+$('#gg').value||50000;S.settings.years=Math.min(40,+$('#gy').value||15);S.settings.depositBD=+$('#gd').value||300;save();render()">احسب</button></div>
+    <div class="card"><div class="kpis"><div class="kpi"><div class="mut">احتمال توصل الهدف</div><div class="v">${pc(g.pGoal)}</div></div><div class="kpi"><div class="mut">الوسيط بعد ${S.settings.years} سنة</div><div class="v">${f0(g.p50)}</div></div>
+    <div class="kpi"><div class="mut">سيئ (10%)</div><div class="v">${f0(g.p10)}</div></div><div class="kpi"><div class="mut">ممتاز (90%)</div><div class="v">${f0(g.p90)}</div></div></div>
+    <ul class="c" style="margin-top:8px"><li>بالقوة الشرائية الحالية (تضخم 2.4%): الوسيط حوالي <b>${f0(g.real50)}</b> د.ب.</li><li>اللي بتدفعه كله: ${f0(g.paid)} د.ب. احتمال تطلع بأقل منه: ${pc(g.pBelowPaid, 1)}.</li>
+    <li>عشان احتمال الهدف يصير 80%: إيداع حوالي <b>${f0(g.depFor80)}</b> د.ب كل 3 شهور.</li><li>وديعة ثابتة ${S.settings.bankRate}% بنفس الإيداعات: ${f0(g.bank)} د.ب. احتمال المحفظة تتفوق عليها: ${pc(g.pBeatBank)}.</li></ul>
+    <div class="mut">أكبر شي يأثر على النتيجة هو حجم الإيداع، مو اختيار الصناديق.</div></div>`;
+  }
+  if (tab === 'risk') {
+    const wNow = {}; v.sleeves.forEach(s => wNow[s.s] = s.w || 0);
+    const a = memo('ddT-' + sc, () => I.maxDDsim(D, S.settings.targets, { scenario: sc })), b = v.nav ? memo('ddN-' + sc, () => I.maxDDsim(D, wNow, { scenario: sc })) : null;
+    const row = (k, x) => `<tr><td>${k}</td><td class="n">${pc(x.median)}</td><td class="n">${pc(x.p30)}</td><td class="n">${pc(x.p40)}</td></tr>`;
+    h += `<div class="card"><h2>أكبر نزول متوقع خلال 15 سنة</h2><table><tr><th></th><th class="n">الوسيط</th><th class="n">احتمال &gt;30%</th><th class="n">احتمال &gt;40%</th></tr>${row('أوزان الهدف', a)}${b ? row('أوزانك الحالية', b) : ''}</table>
+    <p>خطتك تفترض تحمّل <b>${S.settings.tolerance}%</b>. ${a.median * 100 > S.settings.tolerance ? '<span class="warn">أوزان الهدف تتعدى هالحد في أغلب المسارات.</span>' : ''}</p>
+    <h3>الأزمات الحقيقية بأوزان الهدف</h3><table>${[['الأزمة المالية', '2007-11', '2009-02'], ['كورونا', '2020-01', '2020-03'], ['2022 (الفائدة)', '2022-01', '2022-09']].map(([n, f, t]) => { const c = I.crisis(D, S.settings.targets, f, t), c2 = v.nav ? I.crisis(D, wNow, f, t) : null; return `<tr><td>${n}</td><td class="n neg">${pc(c.low)}</td><td class="n mut">${c2 ? 'أوزانك: ' + pc(c2.low) : ''}</td></tr>`; }).join('')}</table>
+    <div class="mut">أقل نقطة خلال الأزمة، بأوزان ثابتة على بيانات حقيقية.</div></div>`;
+  }
+  if (tab === 'hist') {
+    const wNow = {}; v.sleeves.forEach(s => wNow[s.s] = s.w || 0);
+    const hT = I.history(D, S.settings.targets), hN = v.nav ? I.history(D, wNow) : null;
+    const ep = (hh) => hh.episodes.map(e => `<tr><td>${I.monthLabel(D, e.start)}</td><td class="n neg">${pc(e.depth)}</td><td class="n">${e.end - e.start} شهر</td></tr>`).join('');
+    h += `<div class="card"><h2>تاريخ 2007–2026</h2><div class="kpis"><div class="kpi"><div class="mut">عائد سنوي، أوزان الهدف</div><div class="v">${pc(hT.geo, 1)}</div></div><div class="kpi"><div class="mut">أسوأ نزول</div><div class="v neg">${pc(hT.worst)}</div></div></div>
+    ${lineChart(hT.curve, hN ? hN.curve : null, null, true)}<div class="mut">الأخضر: أوزان الهدف · الرمادي: أوزانك الحالية (نمو 1 دولار)</div>
+    <h3>نزولات 10% أو أكثر (أوزان الهدف)</h3><table><tr><th>بدأ</th><th class="n">العمق</th><th class="n">لين رجع</th></tr>${ep(hT)}</table>
+    <p class="mut">حوالي ${f1(hT.perDecade)} نزول كل 10 سنوات. ${hN ? `بأوزانك الحالية: ${hN.episodes.length} نزولات، أسوأها ${pc(hN.worst)}.` : ''}</p></div>`;
+  }
+  return h;
+};
+
+P.more = () => {
+  const tab = SUB.more;
+  if (!tab) return `<div class="card more">${[['plan', 'الخطة والقواعد'], ['lock', 'أبي أغيّر الخطة'], ['log', 'السجل والتعلّم'], ['paper', 'دفتر التداول الورقي'], ['income', 'الدخل الشهري (JEPI/JEPQ)'], ['know', 'اللي أثبته النظام'], ['set', 'الإعدادات والنسخ الاحتياطي']].map(([k, t]) => `<a href="#" onclick="SUB.more='${k}';render();return false"><span>${t}</span><span class="mut">‹</span></a>`).join('')}</div>`;
+  let h = `<button class="b2 sm" style="margin:0 0 10px" onclick="SUB.more=null;render()">› رجوع</button>`;
+  const T = S.settings;
+  if (tab === 'plan') h += `<div class="card"><h2>الخطة</h2><table>${I.SLEEVES.map(s => `<tr><td>${I.NAME[s]}</td><td class="n">${T.targets[s]}%</td><td class="mut">${S.funds.filter(f => f.sleeve === s).map(f => f.t + (f.buy ? '' : ' (احتفاظ)')).join(' + ')}</td></tr>`).join('')}</table>
+  <h3>القواعد</h3><ul class="c"><li>1. لا بيع أبدًا. التوازن بالإيداعات فقط.</li><li>2. كل إيداع للجزء الأكثر نقصًا، وحدات كاملة، أمر Limit.</li><li>3. ما نشتري في جزء وزنه بيصير فوق ${T.maxSleeve}%.</li><li>4. العمولة ما تتعدى 1% من الأمر.</li><li>5. الأسعار عمرها يومين أو أقل يوم التنفيذ.</li><li>6. مراجعة كل 6 شهور (الجاية ${T.reviewDate})، وما نغيّر قبلها.</li><li>7. أي رأي من ذكاء اصطناعي أو مجلس ما يغيّر القرار لحاله.</li></ul>
+  <h3>الأسهم الفردية</h3><p class="mut">ممنوعة لين تعدّي بوابة دفتر التداول الورقي (12 شهر، 50 صفقة، تفوق على EQQQ، التزام 90%). وحتى بعدها: حد أقصى 10% من المحفظة أو 500 د.ب، من إيداع منفصل.</p></div>`;
+  if (tab === 'lock') {
+    const v = I.valuation(S), a = SUB.lock || {}; const r = I.antiChurn(a, Math.max(0, -v.pnlPct));
+    const cb = (k, t) => `<label style="display:flex;align-items:center;color:var(--tx);font-size:15px"><input type="checkbox" ${a[k] ? 'checked' : ''} onchange="SUB.lock=Object.assign(SUB.lock||{},{${k}:this.checked});render()">${t}</label>`;
+    h += `<div class="card"><h2>قفل تغيير الخطة</h2><p class="mut">جاوب بصدق. التغيير مسموح بس لسبب من الثلاثة الأولى.</p>${cb('goalChanged', 'تغيّر هدفي أو أفقي أو دخلي')}${cb('fundBroken', 'صندوق انكسر (إغلاق، دمج، رسوم تضاعفت، تغيّر ضريبته)')}${cb('scheduledReview', 'هذي المراجعة المجدولة')}
+    <label>كم يوم صار لك كاتب التغيير؟</label><input inputmode="numeric" value="${a.writtenDaysAgo || 0}" onchange="SUB.lock=Object.assign(SUB.lock||{},{writtenDaysAgo:+this.value});render()">
+    ${cb('marketMove', 'السبب نزول السوق أو الأخبار')}${cb('betterIdea', 'لقيت فكرة أحسن أو خطة في السوشال ميديا')}
+    <p style="margin-top:12px"><span class="pill ${r.allowed ? 'ok' : 'no'}">${r.allowed ? 'مسموح تدرس التغيير' : 'مرفوض: الخطة تبقى'}</span></p>
+    ${r.reasons.length ? '<p>الأسباب المقبولة: ' + r.reasons.join('، ') + '</p>' : ''}${r.bad.length ? '<p class="mut">مو أسباب مقبولة: ' + r.bad.join('، ') + '</p>' : ''}
+    ${r.allowed ? '<p>حتى لو مسموح: اكتب التغيير، وانتظر 7 أيام، واعرضه على المجلس قبل التنفيذ.</p>' : '<p>كل تغيير يكلف عمولات وتوقيت سيئ. الخطة تغيّرت كثير قبل، وهذا من الأخطاء المسجلة في ملف خطتك.</p>'}</div>`;
+  }
+  if (tab === 'log') {
+    const c = I.calibration(S.snapshots);
+    h += `<div class="card"><h2>السجل</h2><p class="mut">كل لقطة تحفظ قيمة المحفظة وتكلفتها، وتوقع التطبيق إنك ترجع لرأس مالك خلال 12 شهر. بعد سنة يقارن التوقع بالواقع: كذا التطبيق "يتعلم" إذا كانت محاكاته دقيقة أو لا.</p>
+    <button class="b" onclick="snapshot()">احفظ لقطة اليوم</button>
+    ${S.snapshots.length ? `<table style="margin-top:10px"><tr><th>التاريخ</th><th class="n">القيمة د.ب</th><th class="n">التغير</th><th class="n">توقع 12ش</th></tr>${S.snapshots.slice().reverse().map(s => `<tr><td>${s.date}</td><td class="n">${f0(s.value * T.bhd)}</td><td class="n ${cls(s.value - s.cost)}">${sg(100 * (s.value / s.cost - 1))}%</td><td class="n">${s.p12 != null ? pc(s.p12) : '—'}</td></tr>`).join('')}</table>` : ''}</div>
+    <div class="card"><h2>معايرة التوقعات</h2>${c.n ? `<p>توقعات انحسمت: ${c.n}. متوسط ما توقعه التطبيق ${pc(c.expected)}، واللي صار فعلًا ${pc(c.actual)}. مقياس الخطأ (Brier) ${f2(c.brier)} (كل ما قل أحسن؛ 0.25 = تخمين).</p>` : '<p>ما في توقع عمره سنة لسا. احفظ لقطة كل شهر، وبعد 12 شهر يبدأ التقييم.</p>'}</div>
+    <div class="card"><h2>قرارات الإيداع</h2>${S.decisions.length ? '<div class="list">' + S.decisions.slice().reverse().map(d => `<div><b>${d.date}</b> · ${d.amountBD} د.ب<div class="mut">${d.orders.map(o => o.t + ' ' + o.qty + ' @ ' + o.limit + ' ' + o.ccy).join(' · ')}</div></div>`).join('') + '</div>' : '<p class="mut">ما في قرارات مسجلة.</p>'}</div>`;
+  }
+  if (tab === 'paper') {
+    const st = I.journalStats(S.journal, SUB.bench ?? null);
+    h += `<div class="card"><h2>دفتر التداول الورقي</h2><p class="mut">صفقات وهمية لاختبار نفسك قبل أي سهم حقيقي. سجّل كل صفقة، حتى الخسرانة.</p>
+    <div class="row"><div><label>السهم</label><input id="jt"></div><div><label>شراء/بيع على المكشوف</label><select id="js"><option value="long">شراء</option><option value="short">مكشوف</option></select></div></div>
+    <div class="row"><div><label>سعر الدخول</label><input inputmode="decimal" id="je"></div><div><label>سعر الخروج</label><input inputmode="decimal" id="jx"></div></div>
+    <label style="display:flex;align-items:center;color:var(--tx)"><input type="checkbox" id="jf" checked>التزمت بقواعدي في هالصفقة</label>
+    <button class="b" onclick="addTrade()">أضف الصفقة</button>
+    <label>عائد EQQQ خلال نفس الفترة (%) للمقارنة</label><input inputmode="decimal" value="${SUB.bench ?? ''}" onchange="SUB.bench=parseFloat(this.value);render()"></div>
+    <div class="card"><h2>البوابة <span class="pill ${st.pass ? 'ok' : 'no'}">${st.pass ? 'عدّيت' : 'مو بعد'}</span></h2><ul class="c">${st.gate.map(g => `<li>${g.ok ? '✅' : '❌'} ${g.txt}</li>`).join('')}</ul>
+    <p class="mut">نسبة الربح ${pc(st.winRate)} · العائد الكلي ${f1(st.total)}%</p>
+    ${S.journal.length ? '<div class="list">' + S.journal.slice().reverse().map((t, i) => `<div><b>${esc(t.t)}</b> ${t.side === 'short' ? 'مكشوف' : 'شراء'} · ${t.entry} ← ${t.exit || '؟'} <span class="mut">${t.date}${t.followed ? '' : ' · خالفت القواعد'}</span></div>`).join('') + '</div>' : ''}</div>`;
+  }
+  if (tab === 'income') {
+    const amt = SUB.inc || 10000, fr = SUB.fr || 5, rows = I.incomeTable(amt, fr, T.bhd);
+    h += `<div class="card"><h2>دخل شهري والمبلغ يرجع</h2><div class="row"><div><label>المبلغ (د.ب)</label><input inputmode="decimal" id="ia" value="${amt}"></div><div><label>سعر وديعتك %</label><input inputmode="decimal" id="ir" value="${fr}"></div></div>
+    <button class="b" onclick="SUB.inc=+$('#ia').value||10000;SUB.fr=+$('#ir').value||5;render()">احسب</button>
+    <table style="margin-top:10px"><tr><th>الخيار</th><th class="n">العائد</th><th class="n">شهريًا د.ب</th></tr>${rows.map(r => `<tr><td>${r.k}<div class="mut">${r.principal} · ${r.note}</div></td><td class="n">${r.y}%</td><td class="n"><b>${f0(r.inc)}</b></td></tr>`).join('')}</table></div>
+    <div class="card"><h2>خلاصة الدراسة (نوفمبر 2026)</h2><ul class="c"><li>JEPI و JEPQ <b>ما يضمنون رجوع المبلغ</b>: احتمال السعر يرجع لسعر الشراء بعد 10 سنوات 38% / 22% / 10% (تاريخي / تقييمات / متشائم).</li>
+    <li>الأقرب لشرط "المبلغ ما ينقص": سندات خزانة أمريكية تمسكها لين الاستحقاق، و6 سندات بمواعيد مختلفة = دخل شهري.</li><li>لو اشتريت الصناديق: النسخة الأوروبية في لندن، مو الأمريكية (ضريبة 30% + ضريبة تركات).</li>
+    <li>تقسيم 85% سندات / 15% صناديق: المبلغ يبقى ضمن 10% من الأصل في 82–96% من الحالات.</li><li>التضخم 3% يأكل حوالي 26% من القوة الشرائية خلال 10 سنوات، في كل الخيارات.</li></ul>
+    <div class="mut">المصدر: محرك income في نظامك + 5 وكلاء + مدقق (runs/income_20261114/VALIDATION.md). عوائد السندات 17 نوفمبر 2026؛ حدّثها قبل أي قرار.</div></div>`;
+  }
+  if (tab === 'know') h += `<div class="card"><h2>اللي أثبته نظامك (ولا تنساه)</h2><ul class="c">
+    <li><b>ما في أحد يتوقع اتجاه السوق:</b> دقة توقع الاتجاه الشهري للسوق الأمريكي 50.5%، يعني تقريبًا تخمين.</li>
+    <li><b>الأخبار ما تفيد في التوقع:</b> 13 مليون عنوان خبر + نموذج FinBERT: القدرة التنبؤية صفر أو أقل.</li>
+    <li><b>أسواق المراهنات ما تسبق السوق:</b> 6% مقابل 5% بالصدفة.</li>
+    <li><b>الشبكات العصبية:</b> تنفع لو تقدر تبيع على المكشوف؛ بالشراء فقط كانت أسوأ (5.2% مقابل 7.8% سنويًا).</li>
+    <li><b>اختيار أي صندوق يتفوق:</b> بعد إزالة الانحياز الثابت، الترتيب طلع عكسي (−0.17).</li>
+    <li><b>توقع التقلب ينفع</b> (GARCH أفضل من البسيط) بس للمخاطر، مو للاتجاه.</li>
+    <li><b>أكبر رافعة عندك:</b> حجم الإيداع والالتزام بالقواعد، مو التوقيت.</li>
+    <li><b>الذهب للخاتم:</b> النظام ما يعرف القاع؛ اشتر على دفعتين أو حط سعر مستهدف مع موعد نهائي، والمصنعية أهم من التوقيت.</li></ul>
+    <div class="mut">كل رقم هنا من اختبارات خارج العينة في نظام IIS (نوفمبر 2026).</div></div>`;
+  if (tab === 'set') h += `<div class="card"><h2>الإعدادات</h2>
+    <div class="row">${I.SLEEVES.map(s => `<div><label>${I.NAME[s]} %</label><input inputmode="decimal" id="t${s}" value="${T.targets[s]}"></div>`).join('')}</div>
+    <div class="row"><div><label>الإيداع المعتاد (د.ب)</label><input inputmode="decimal" id="sd" value="${T.depositBD}"></div><div><label>أقصى نزول تتحمله %</label><input inputmode="decimal" id="st" value="${T.tolerance}"></div></div>
+    <div class="row"><div><label>تاريخ المراجعة</label><input type="date" id="sr" value="${T.reviewDate}"></div><div><label>سعر الصرف USD→BD</label><input inputmode="decimal" id="sb" value="${T.bhd}"></div></div>
+    <div class="row"><div><label>العمولات</label><select id="sf"><option value="fixed" ${T.feePlan === 'fixed' ? 'selected' : ''}>Fixed</option><option value="tiered" ${T.feePlan === 'tiered' ? 'selected' : ''}>Tiered</option></select></div><div><label>فائدة البنك للمقارنة %</label><input inputmode="decimal" id="sk" value="${T.bankRate}"></div></div>
+    <button class="b" onclick="saveSet()">احفظ</button></div>
+    <div class="card"><h2>النسخ الاحتياطي</h2><p class="mut">بياناتك محفوظة في هالجوال بس. لو مسحت بيانات Safari أو غيّرت الجوال تضيع، فخذ نسخة كل شهر واحفظها في الملفات أو iCloud.</p>
+    <button class="b" onclick="backup()">صدّر نسخة احتياطية</button><button class="b2" onclick="$('#imp').click()">استرجع من نسخة</button><input type="file" id="imp" accept=".json,application/json" class="hide" onchange="restore(this.files[0])">
+    <button class="b2" style="color:var(--bad)" onclick="if(confirm('تمسح كل بياناتك من التطبيق؟')){localStorage.removeItem(S_KEY);S=load();render();}">امسح كل البيانات</button></div>
+    <div class="card mut">البيانات التاريخية: ${D.first} إلى ${D.last} (${D.r.NQ.length} شهر) · بُنيت ${D.built}. التطبيق يشتغل بدون نت، وما يرسل أي بيانات لأي مكان.</div>`;
+  return h;
+};
+window.saveSet = () => { const T = S.settings; I.SLEEVES.forEach(s => T.targets[s] = +$('#t' + s).value || 0); const tot = I.SLEEVES.reduce((a, s) => a + T.targets[s], 0); if (Math.abs(tot - 100) > 0.01) { toast('مجموع الأوزان لازم 100% (الحين ' + tot + '%)'); return; } T.depositBD = +$('#sd').value || 300; T.tolerance = +$('#st').value || 25; T.reviewDate = $('#sr').value || T.reviewDate; T.bhd = +$('#sb').value || 0.376; T.feePlan = $('#sf').value; T.bankRate = +$('#sk').value || 5; save(); toast('انحفظ'); render(); };
+window.addTrade = () => { const t = $('#jt').value.trim(), e = parseFloat($('#je').value), x = parseFloat($('#jx').value); if (!t || !(e > 0)) { toast('أدخل السهم وسعر الدخول'); return; } S.journal.push({ date: today(), t, side: $('#js').value, entry: e, exit: x > 0 ? x : 0, followed: $('#jf').checked }); save(); render(); };
+window.snapshot = () => {
+  const v = I.valuation(S); if (!v.cost) { toast('أدخل مراكزك أول'); return; }
+  const b = I.breakeven(S, D, { scenario: 'hist', n: 3000 }); const p12 = v.value >= v.cost ? null : b.horizons.find(h => h.months === 12).by;
+  const snap = { date: today(), value: v.value, cost: v.cost, nav: v.nav, w: Object.fromEntries(v.sleeves.map(s => [s.s, +s.w.toFixed(1)])), p12 };
+  S.snapshots = S.snapshots.filter(s => s.date !== snap.date); S.snapshots.push(snap); S.snapshots.sort((a, b) => a.date < b.date ? -1 : 1); save(); toast('انحفظت لقطة اليوم'); render();
+};
+window.backup = () => { const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mahfazati-' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove(); };
+window.restore = f => { if (!f) return; const r = new FileReader(); r.onload = () => { try { const s = JSON.parse(r.result); if (s.v !== 1) throw 0; S = Object.assign(structuredClone(DEFAULT), s, { settings: Object.assign({}, DEFAULT.settings, s.settings) }); save(); toast('رجعت بياناتك'); render(); } catch (e) { toast('الملف مو نسخة من التطبيق'); } }; r.readAsText(f); };
+
+function lineChart(a, b, labels, logScale) {
+  const W = 640, H = 220, pad = 8, all = a.concat(b || []).filter(x => isFinite(x) && x > 0); if (all.length < 2) return '';
+  const tr = x => logScale ? Math.log(x) : x, lo = Math.min(...all.map(tr)), hi = Math.max(...all.map(tr)), n = Math.max(a.length, b ? b.length : 0);
+  const pt = (x, i) => `${(pad + (i / (n - 1)) * (W - 2 * pad)).toFixed(1)},${(H - pad - (tr(x) - lo) / ((hi - lo) || 1) * (H - 2 * pad)).toFixed(1)}`;
+  const line = (arr, col, w) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" points="${arr.map(pt).join(' ')}"/>`;
+  return `<svg style="direction:ltr" viewBox="0 0 ${W} ${H}">${b ? line(b, 'var(--mut)', 2) : ''}${line(a, 'var(--ac)', 3)}</svg>${labels ? `<div class="row mut" style="direction:ltr"><span>${labels[0]}</span><span style="text-align:right">${labels[labels.length - 1]}</span></div>` : ''}`;
+}
+
+function render() {
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.p === PAGE));
+  const v = I.valuation(S); $('#sub').textContent = v.cost ? (v.pnl >= 0 ? '+' : '') + f1(v.pnlPct) + '% · ' + (S.pricesDate || '') : 'نظام IIS على جوالك';
+  try { app.innerHTML = P[PAGE](); } catch (e) { app.innerHTML = '<div class="card">صار خطأ: ' + esc(e.message) + '</div>'; console.error(e); }
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { PAGE = b.dataset.p; if (PAGE === 'more') SUB.more = null; render(); });
+$('#refresh').onclick = () => { for (const k in cache) delete cache[k]; render(); toast('تم'); };
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
